@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cardápio Digital</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --cor-primaria: #ea1d2c;
+            --cor-fundo: #f7f7f7;
+            --cor-texto: #333333;
+            --cor-aviso: #ff9f43;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', 'Roboto', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--cor-fundo); color: var(--cor-texto); padding-bottom: 120px; overflow-x: hidden; }
+
+        /* Animações */
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes shake { 0% { transform: rotate(0deg); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } 100% { transform: rotate(0deg); } }
+        
+        .flying-img {
+            position: fixed; z-index: 9999; border-radius: 50%;
+            transition: all 0.8s cubic-bezier(0.19, 1, 0.22, 1); pointer-events: none;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        /* Header */
+        header {
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
+            padding: 15px 20px; position: sticky; top: 0; z-index: 900;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .logo { font-size: 1.3rem; font-weight: 900; color: var(--cor-primaria); }
+        
+        .cart-icon-wrap { position: relative; cursor: pointer; }
+        .cart-btn {
+            background: var(--cor-texto); color: white; width: 45px; height: 45px;
+            border-radius: 12px; display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; transition: transform 0.2s;
+        }
+        .cart-btn.bump { animation: shake 0.3s ease; background: var(--cor-primaria); }
+        
+        #cart-count-badge {
+            position: absolute; top: -5px; right: -5px; background: var(--cor-primaria);
+            color: white; font-size: 0.7rem; font-weight: bold; width: 20px; height: 20px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            border: 2px solid white; opacity: 0; transition: 0.3s; transform: scale(0);
+        }
+        #cart-count-badge.visible { opacity: 1; transform: scale(1); }
+
+        /* Filtros e Grid */
+        .filtros-container {
+            padding: 15px 20px; background: var(--cor-fundo);
+            overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+            position: sticky; top: 75px; z-index: 800;
+        }
+        .filtros-container::-webkit-scrollbar { display: none; }
+        
+        .filtro-btn {
+            display: inline-block; padding: 8px 20px; margin-right: 10px;
+            background: white; border: 1px solid #ddd; border-radius: 30px;
+            font-weight: 600; font-size: 0.9rem; color: var(--cor-texto);
+            cursor: pointer; transition: all 0.3s ease;
+        }
+        .filtro-btn.ativo { background: var(--cor-primaria); color: white; border-color: var(--cor-primaria); }
+
+        .container { max-width: 1000px; margin: 0 auto; padding: 20px 15px; min-height: 60vh; }
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 20px; }
+        @media(min-width: 600px) { .menu-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } }
+
+        .produto-card {
+            background: white; border-radius: 16px; overflow: hidden; position: relative;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08); animation: fadeUp 0.5s ease forwards;
+        }
+        .produto-img-container { position: relative; width: 100%; height: 160px; }
+        .produto-img { width: 100%; height: 100%; object-fit: cover; }
+        .produto-info { padding: 15px; }
+        .produto-nome { font-size: 1rem; font-weight: 700; margin-bottom: 5px; color: #222; }
+        .produto-desc { font-size: 0.8rem; color: #777; margin-bottom: 12px; height: 32px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .produto-footer { display: flex; justify-content: space-between; align-items: center; }
+        .produto-preco { font-size: 1.1rem; font-weight: 800; color: #222; }
+        .btn-add {
+            width: 32px; height: 32px; border-radius: 50%; border: none;
+            background: #f0f0f0; color: var(--cor-texto);
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+        .btn-add:hover { background: var(--cor-primaria); color: white; }
+
+        /* Modais */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); backdrop-filter: blur(5px); z-index: 1000;
+            justify-content: center; align-items: flex-end;
+        }
+        .modal-overlay.open { display: flex; }
+        @media(min-width: 600px) { .modal-overlay { align-items: center; } }
+
+        .modal-content {
+            background: white; width: 100%; max-width: 500px; border-radius: 25px 25px 0 0;
+            padding: 25px; max-height: 85vh; overflow-y: auto; animation: fadeUp 0.3s;
+        }
+        @media(min-width: 600px) { .modal-content { border-radius: 20px; } }
+
+        .size-card {
+            border: 1px solid #eee; border-radius: 12px; padding: 15px; margin-bottom: 10px;
+            display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+        }
+
+        /* Carrinho & Checkout */
+        .cart-item { display: flex; justify-content: space-between; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px dashed #ddd; }
+        
+        .resumo-pedido {
+            background: #fffcf5; border: 1px solid #e6dbb9; border-radius: 10px; padding: 15px; margin-top: 20px;
+        }
+        .linha-resumo { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; color: #555; }
+        .badge-entrega { background: #fff3cd; color: #856404; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 0.8rem; }
+
+        .aviso-box {
+            background-color: #e1f5fe; color: #0277bd; padding: 12px; border-radius: 8px; 
+            font-size: 0.85rem; margin-top: 15px; display: flex; gap: 10px; align-items: center;
+        }
+
+        /* Aviso de Mínimo */
+        .minimo-alert {
+            background-color: #ffebee; color: #c62828; padding: 10px; border-radius: 8px;
+            margin-top: 15px; font-size: 0.9rem; text-align: center; border: 1px solid #ffcdd2;
+            display: none;
+        }
+
+        .btn-finalizar {
+            width: 100%; background: #25D366; color: white; padding: 15px; border: none;
+            border-radius: 12px; font-size: 1rem; font-weight: bold; cursor: pointer;
+            margin-top: 15px; text-transform: uppercase; transition: 0.3s;
+        }
+        .btn-finalizar:disabled { background: #ccc; cursor: not-allowed; }
+        
+        input, select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 10px; outline: none; }
+
+        /* Área de Troco */
+        #area-troco { display: none; background: #f9f9f9; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #eee; }
+
+    </style>
+</head>
+<body>
+
+    <audio id="pop-sound" src="data:audio/wav;base64,UklGRl9vT1BXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU"></audio>
+
+    <header>
+        <div class="logo">DELIVERY<span style="color:var(--cor-primaria)">X</span></div>
+        <div class="cart-icon-wrap" id="cart-icon-dest" onclick="toggleCart()">
+            <div class="cart-btn"><i class="fas fa-shopping-bag"></i></div>
+            <div id="cart-count-badge">0</div>
+        </div>
+    </header>
+
+    <div class="filtros-container" id="filter-nav"></div>
+    <div class="container">
+        <div id="menu-grid" class="menu-grid"></div>
+    </div>
+
+    <div class="modal-overlay" id="size-modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom:20px;">Escolha o Tamanho</h3>
+            <div id="size-options"></div>
+            <button onclick="closeModal('size-modal')" style="width:100%; padding:10px; margin-top:10px; background:transparent; border:none; color:#666;">Cancelar</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="cart-modal">
+        <div class="modal-content">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h3>Pedido</h3>
+                <i class="fas fa-times" onclick="toggleCart()" style="cursor:pointer; color:#999;"></i>
+            </div>
+
+            <div id="cart-list" style="min-height: 100px;"></div>
+
+            <div id="cart-checkout-area" style="display:none;">
+                <div class="resumo-pedido">
+                    <div class="linha-resumo">
+                        <span>Subtotal:</span>
+                        <span id="subtotal-display" style="font-weight:bold;">R$ 0,00</span>
+                    </div>
+                    <div class="linha-resumo">
+                        <span>Entrega:</span>
+                        <span class="badge-entrega">A consultar</span>
+                    </div>
+                    <div class="linha-resumo" style="margin-top:10px; padding-top:10px; border-top:1px dashed #ccc; color:black; font-weight:bold;">
+                        <span>Total Final:</span>
+                        <span>Subtotal + Entrega</span>
+                    </div>
+                </div>
+
+                <div id="minimo-msg" class="minimo-alert">
+                    Pedido mínimo é <strong>R$ 20,00</strong>.<br>
+                    Faltam <span id="falta-valor">R$ 0,00</span>.
+                </div>
+
+                <div class="aviso-box">
+                    <i class="fas fa-info-circle"></i>
+                    <span>Taxa de entrega varia conforme o bairro.</span>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <h4>Dados de Entrega</h4>
+                    <input type="text" id="input-nome" placeholder="Seu Nome">
+                    <div style="display:grid; grid-template-columns: 2fr 1fr; gap:10px;">
+                        <input type="text" id="input-rua" placeholder="Rua">
+                        <input type="text" id="input-num" placeholder="Nº">
+                    </div>
+                    <input type="text" id="input-bairro" placeholder="Bairro">
+                    
+                    <label style="font-size:0.9rem; font-weight:bold;">Pagamento:</label>
+                    <select id="input-pagto" onchange="verificarTroco()">
+                        <option value="Pix">Pix</option>
+                        <option value="Cartão">Cartão</option>
+                        <option value="Dinheiro">Dinheiro</option>
+                    </select>
+
+                    <div id="area-troco">
+                        <label style="font-size:0.85rem;">Troco para quanto?</label>
+                        <input type="number" id="input-troco" placeholder="Ex: 50 (Deixe vazio se não precisar)">
+                    </div>
+                </div>
+
+                <button id="btn-finalizar" class="btn-finalizar" onclick="enviarZap()">
+                    Enviar para Loja
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURAÇÕES ---
+        const MINIMO_PEDIDO = 20.00;
+        const NUMERO_ZAP = "557481456806"; // SEU NÚMERO NOVO AQUI
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        const produtos = [
+            { id: 1, cat: "Hamburguer", nome: "Smash Burger", preco: 18.00, desc: "2 carnes 80g, cheddar, pão brioche.", img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&q=80" },
+            { id: 2, cat: "Hamburguer", nome: "Chicken Crispy", preco: 22.00, desc: "Frango empanado, maionese verde.", img: "https://images.unsplash.com/photo-1615557960916-5f4791effe9d?w=500&q=80" },
+            { id: 3, cat: "Pizza", nome: "Calabresa", preco: 35.00, desc: "Calabresa com cebola.", img: "https://images.unsplash.com/photo-1628840042765-356cda07504e?w=500&q=80" },
+            { id: 4, cat: "Pizza", nome: "Marguerita", preco: 40.00, desc: "Mussarela de búfala, tomate.", img: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=500&q=80" },
+            { id: 5, cat: "Bebidas", nome: "Coca-Cola", preco: 6.00, desc: "Lata 350ml.", img: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&q=80" },
+            { id: 6, cat: "Bebidas", nome: "Água", preco: 4.00, desc: "500ml sem gás.", img: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=500&q=80" },
+        ];
+
+        let carrinho = [];
+        let categoriaAtiva = "Todos";
+        let itemPendente = null;
+
+        window.onload = () => { renderizarFiltros(); renderizarProdutos(); };
+
+        // --- RENDERIZAÇÃO ---
+        function renderizarFiltros() {
+            const nav = document.getElementById('filter-nav');
+            const cats = ["Todos", ...new Set(produtos.map(p => p.cat))];
+            nav.innerHTML = cats.map(cat => `<button class="filtro-btn ${cat === 'Todos' ? 'ativo' : ''}" onclick="filtrar('${cat}', this)">${cat}</button>`).join('');
+        }
+
+        function filtrar(cat, btn) {
+            document.querySelectorAll('.filtro-btn').forEach(b => b.classList.remove('ativo'));
+            btn.classList.add('ativo');
+            categoriaAtiva = cat;
+            renderizarProdutos();
+        }
+
+        function renderizarProdutos() {
+            const grid = document.getElementById('menu-grid');
+            const lista = categoriaAtiva === "Todos" ? produtos : produtos.filter(p => p.cat === categoriaAtiva);
+            grid.innerHTML = '';
+            lista.forEach(p => {
+                grid.innerHTML += `
+                <div class="produto-card">
+                    <div class="produto-img-container"><img src="${p.img}" class="produto-img" id="img-${p.id}"></div>
+                    <div class="produto-info">
+                        <div class="produto-nome">${p.nome}</div>
+                        <div class="produto-desc">${p.desc}</div>
+                        <div class="produto-footer">
+                            <div class="produto-preco">R$ ${p.preco.toFixed(2).replace('.',',')}</div>
+                            <button class="btn-add" onclick="cliqueAdicionar(this, ${p.id})">+</button>
+                        </div>
+                    </div>
+                </div>`;
+            });
+        }
+
+        // --- INTERAÇÕES E ADD CARRINHO ---
+        function playSound() {
+            const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function cliqueAdicionar(btn, id) {
+            const p = produtos.find(x => x.id === id);
+            btn.style.transform = "scale(0.8)"; setTimeout(() => btn.style.transform = "scale(1)", 100);
+            if(p.cat === 'Pizza') abrirModalTamanhos(p);
+            else animarAdicao(p, document.getElementById(`img-${id}`));
+        }
+
+        function abrirModalTamanhos(p) {
+            itemPendente = p;
+            const modal = document.getElementById('size-modal');
+            document.getElementById('size-options').innerHTML = `
+                <div class="size-card" onclick="escolherTamanho('M', 0)"><span>Média</span> <strong>R$ ${p.preco.toFixed(2)}</strong></div>
+                <div class="size-card" onclick="escolherTamanho('G', 10)"><span>Grande (+10)</span> <strong>R$ ${(p.preco+10).toFixed(2)}</strong></div>
+                <div class="size-card" onclick="escolherTamanho('F', 20)"><span>Família (+20)</span> <strong>R$ ${(p.preco+20).toFixed(2)}</strong></div>
+            `;
+            modal.classList.add('open');
+        }
+
+        function escolherTamanho(tam, extra) {
+            const novo = { ...itemPendente, nome: `${itemPendente.nome} (${tam})`, preco: itemPendente.preco + extra, obs: '' };
+            document.getElementById('size-modal').classList.remove('open');
+            animarAdicao(novo, document.getElementById(`img-${itemPendente.id}`));
+        }
+
+        function animarAdicao(item, imgEl) {
+            playSound();
+            if(imgEl) {
+                const clone = document.createElement('img');
+                const rect = imgEl.getBoundingClientRect();
+                const dest = document.getElementById('cart-icon-dest').getBoundingClientRect();
+                clone.src = item.img; clone.className = 'flying-img';
+                clone.style.width = rect.width+'px'; clone.style.height = rect.height+'px';
+                clone.style.top = rect.top+'px'; clone.style.left = rect.left+'px';
+                document.body.appendChild(clone);
+                setTimeout(() => {
+                    clone.style.top = dest.top+'px'; clone.style.left = dest.left+'px';
+                    clone.style.width = '20px'; clone.style.height = '20px'; clone.style.opacity = '0';
+                }, 10);
+                setTimeout(() => clone.remove(), 600);
+            }
+            carrinho.push(item); atualizarCarrinho();
+        }
+
+        function atualizarCarrinho() {
+            const badge = document.getElementById('cart-count-badge');
+            badge.innerText = carrinho.length;
+            carrinho.length ? badge.classList.add('visible') : badge.classList.remove('visible');
+            
+            const list = document.getElementById('cart-list');
+            const footer = document.getElementById('cart-checkout-area');
+            
+            if(!carrinho.length) {
+                list.innerHTML = '<div style="text-align:center; padding:30px; color:#aaa;">Sacola vazia</div>';
+                footer.style.display = 'none';
+                return;
+            }
+
+            footer.style.display = 'block';
+            let total = 0;
+            list.innerHTML = carrinho.map((item, i) => {
+                total += item.preco;
+                return `
+                <div class="cart-item">
+                    <div style="flex:1">
+                        <div style="font-weight:bold;">${item.nome}</div>
+                        <div style="font-size:0.85rem; color:#666;">R$ ${item.preco.toFixed(2).replace('.',',')}</div>
+                        <input type="text" placeholder="Observação..." style="margin-top:5px; font-size:0.8rem;" oninput="carrinho[${i}].obs = this.value" value="${item.obs || ''}">
+                    </div>
+                    <div onclick="carrinho.splice(${i},1); atualizarCarrinho();" style="color:red; padding:5px; cursor:pointer;">✕</div>
+                </div>`;
+            }).join('');
+            
+            document.getElementById('subtotal-display').innerText = `R$ ${total.toFixed(2).replace('.',',')}`;
+
+            // --- LÓGICA DE MÍNIMO ---
+            const alerta = document.getElementById('minimo-msg');
+            const btn = document.getElementById('btn-finalizar');
+            
+            if (total < MINIMO_PEDIDO) {
+                alerta.style.display = 'block';
+                document.getElementById('falta-valor').innerText = `R$ ${(MINIMO_PEDIDO - total).toFixed(2).replace('.',',')}`;
+                btn.disabled = true;
+                btn.innerText = `Mínimo R$ ${MINIMO_PEDIDO},00`;
+            } else {
+                alerta.style.display = 'none';
+                btn.disabled = false;
+                btn.innerText = "Enviar para Loja";
+            }
+        }
+
+        function toggleCart() { document.getElementById('cart-modal').classList.toggle('open'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+        // --- LÓGICA DE TROCO E ENVIO ---
+        function verificarTroco() {
+            const tipo = document.getElementById('input-pagto').value;
+            const area = document.getElementById('area-troco');
+            area.style.display = (tipo === 'Dinheiro') ? 'block' : 'none';
+        }
+
+        function enviarZap() {
+            if(!carrinho.length) return;
+            
+            // Verifica Mínimo de novo (segurança)
+            let total = carrinho.reduce((acc, item) => acc + item.preco, 0);
+            if (total < MINIMO_PEDIDO) {
+                alert(`O pedido mínimo é R$ ${MINIMO_PEDIDO.toFixed(2)}`);
+                return;
+            }
+
+            const nome = document.getElementById('input-nome').value;
+            const rua = document.getElementById('input-rua').value;
+            const num = document.getElementById('input-num').value;
+            const bairro = document.getElementById('input-bairro').value;
+            const pagto = document.getElementById('input-pagto').value;
+
+            if(!nome || !rua || !num || !bairro) { alert('Preencha os dados de entrega!'); return; }
+
+            // Texto do Troco
+            let infoPagto = pagto;
+            if (pagto === 'Dinheiro') {
+                const valorTroco = document.getElementById('input-troco').value;
+                if (valorTroco) {
+                    infoPagto += ` (Troco para ${valorTroco})`;
+                } else {
+                    infoPagto += ` (Sem troco)`;
+                }
+            }
+
+            let txt = `*NOVO PEDIDO - SITE*\n`;
+            txt += `Cliente: ${nome}\n`;
+            txt += `------------------------------\n`;
+            txt += `*RESUMO:*\n`;
+
+            carrinho.forEach(i => {
+                txt += `${i.nome} - R$ ${i.preco.toFixed(2)}\n`;
+                if(i.obs) txt += `(Obs: ${i.obs})\n`;
+            });
+
+            txt += `------------------------------\n`;
+            txt += `*Subtotal:* R$ ${total.toFixed(2)}\n`;
+            txt += `*Taxa de Entrega:* A calcular\n`;
+            txt += `*Total Final:* Subtotal + Entrega\n\n`;
+
+            txt += `*ENTREGA:*\n`;
+            txt += `${rua}, ${num} - ${bairro}\n\n`;
+            
+            txt += `*PAGAMENTO:*\n${infoPagto}`;
+
+            window.open(`https://wa.me/${NUMERO_ZAP}?text=${encodeURIComponent(txt)}`, '_blank');
+        }
+    </script>
+</body>
+</html>
